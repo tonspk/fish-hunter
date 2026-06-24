@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Fish Hunter - เกมยิงปลาเพื่อความบันเทิง (ไม่ใช้เงินจริง)</title>
+<script>
+(function () {
+  var path = location.pathname;
+  if (!path.endsWith("/")) {
+    var last = path.split("/").pop() || "";
+    if (/\.[a-z0-9]+$/i.test(last)) {
+      var slash = path.lastIndexOf("/");
+      path = slash >= 0 ? path.slice(0, slash + 1) : "/";
+    } else {
+      path = path + "/";
+    }
+  }
+  var base = document.createElement("base");
+  base.href = path;
+  document.head.appendChild(base);
+})();
+</script>
+<link rel="stylesheet" href="style.css">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #06568f; }
+  #game-wrap { position: fixed; inset: 0; }
+  #sea { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #hud { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+</style>
+</head>
+<body>
+<div id="game-wrap">
+  <canvas id="sea"></canvas>
+
+  <div id="hud">
+    <!-- top left -->
+    <div class="hud-cluster hud-top-left">
+      <a class="round-btn" href="../index.html" title="กลับหน้าแรก" aria-label="กลับหน้าแรก">⌂</a>
+      <button class="round-btn" type="button" title="อันดับ" disabled aria-hidden="true" tabindex="-1">🏆</button>
+      <div class="free-chip">
+        <span class="free-coin">🪙</span>
+        <span class="free-label">free</span>
+      </div>
+    </div>
+
+    <!-- top right -->
+    <div class="hud-cluster hud-top-right">
+      <button class="hud-sprite-btn" id="leaderboard-btn" type="button" title="อันดับ" aria-label="อันดับ">
+        <img src="assets/ui-btn-leaderboard.png" alt="" aria-hidden="true">
+      </button>
+      <button class="hud-sprite-btn" id="activity-btn" type="button" title="กิจกรรม" aria-label="กิจกรรม">
+        <img src="assets/ui-btn-activity.png" alt="" aria-hidden="true">
+      </button>
+      <button class="hud-sprite-btn" id="shop-btn" type="button" title="ร้านค้า" aria-label="ร้านค้า">
+        <img src="assets/ui-btn-shop.png" alt="" aria-hidden="true">
+      </button>
+      <button class="hud-sprite-btn" id="mute-btn" type="button" title="ปิดเสียง" aria-label="ปิดเสียง">
+        <img id="mute-btn-icon" src="assets/ui-mute-on.png" alt="" aria-hidden="true">
+      </button>
+    </div>
+
+    <!-- target / mission + jackpot -->
+    <div id="target-panel">
+      <span class="target-label" id="mission-title">ภารกิจ</span>
+      <span class="target-fish" id="mission-icon">🦈</span>
+      <span class="target-desc" id="mission-desc">จับฉลาม 0/3</span>
+      <div class="target-progress"><div class="target-progress-fill" id="mission-bar"></div></div>
+      <span class="target-timer" id="mission-timer">1:15</span>
+      <span class="target-jackpot-label">Jackpot</span>
+      <span class="target-amount" id="jackpot">7,200</span>
+    </div>
+
+    <div id="wave-banner" class="wave-banner hidden" aria-live="polite"></div>
+    <div id="combo-hud" class="combo-hud hidden">COMBO x2</div>
+
+    <!-- bottom bar -->
+    <div class="hud-bottom">
+      <div class="hud-bottom-left">
+        <div class="level-badge" id="cannon-level" title="ระดับผู้เล่น">1</div>
+        <div class="money-pill">
+          <span id="balance">10,000</span>
+        </div>
+        <button class="plus-btn plus-green" id="add-money" type="button" title="เติมเครดิตฟรี" aria-label="เติมเครดิตฟรี"></button>
+      </div>
+
+      <div class="hud-bottom-center">
+        <button class="bet-arrow bet-arrow-left" id="bet-down" type="button" aria-label="ลดเดิมพัน"></button>
+        <div class="bet-display" id="bet">50</div>
+        <button class="bet-arrow bet-arrow-right" id="bet-up" type="button" aria-label="เพิ่มเดิมพัน"></button>
+      </div>
+
+      <div class="hud-bottom-right">
+        <button class="wallet-pill" id="cannon-btn" type="button" title="ปืน & อัพเกรด" aria-label="ปืนและอัพเกรด">🔫</button>
+        <button class="plus-btn plus-orange" id="bet-max" type="button" title="เดิมพันสูงสุด" aria-label="เดิมพันสูงสุด"></button>
+        <div class="coin-pill">
+          <span id="session-win">0</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="demo-badge">เพื่อความบันเทิง · ไม่ใช้เงินจริง</div>
+  </div>
+
+  <div id="cannon-panel" class="cannon-panel hidden" aria-hidden="true">
+    <div class="cannon-panel-inner">
+      <div class="cannon-panel-head">
+        <h2>ปืน & อัพเกรด</h2>
+        <button class="cannon-close" id="cannon-close" type="button" aria-label="ปิด">✕</button>
+      </div>
+      <div id="cannon-list" class="cannon-list"></div>
+      <div class="cannon-panel-foot">
+        <p id="cannon-stats" class="cannon-stats"></p>
+        <button class="cannon-upgrade-btn" id="cannon-upgrade" type="button">อัพเกรด</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="shop-panel" class="hud-panel hidden" aria-hidden="true">
+    <div class="hud-panel-inner">
+      <div class="hud-panel-head">
+        <h2>🛒 ร้านค้า</h2>
+        <button class="hud-panel-close" id="shop-close" type="button" aria-label="ปิด">✕</button>
+      </div>
+      <div id="shop-list" class="hud-card-list"></div>
+      <p class="hud-panel-note">ซื้อ buff ชั่วคราว · ใช้เครดิตในเกม</p>
+    </div>
+  </div>
+
+  <div id="activity-panel" class="hud-panel hidden" aria-hidden="true">
+    <div class="hud-panel-inner">
+      <div class="hud-panel-head">
+        <h2>🎏 กิจกรรม</h2>
+        <button class="hud-panel-close" id="activity-close" type="button" aria-label="ปิด">✕</button>
+      </div>
+      <div class="hud-panel-section">
+        <p class="hud-section-title">โบนัสรายวัน</p>
+        <button class="hud-claim-btn" id="daily-login-btn" type="button">รับ 2,000 เครดิต</button>
+      </div>
+      <div class="hud-panel-section">
+        <p class="hud-section-title">ภารกิจรายวัน</p>
+        <div id="daily-quest-list" class="hud-card-list"></div>
+      </div>
+      <p class="hud-panel-note" id="daily-reset-note">รีเซ็ตทุกเที่ยงคืน</p>
+    </div>
+  </div>
+
+  <div id="leaderboard-panel" class="hud-panel hidden" aria-hidden="true">
+    <div class="hud-panel-inner">
+      <div class="hud-panel-head">
+        <h2>🏆 อันดับ</h2>
+        <button class="hud-panel-close" id="leaderboard-close" type="button" aria-label="ปิด">✕</button>
+      </div>
+      <div id="leaderboard-stats" class="hud-stats-grid"></div>
+      <p class="hud-panel-note">บันทึกในเครื่องนี้ · ไม่ใช้เงินจริง</p>
+    </div>
+  </div>
+</div>
+<script src="../shared/wallet.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
